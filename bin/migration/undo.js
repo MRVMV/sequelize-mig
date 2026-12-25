@@ -2,6 +2,7 @@ import { createRequire } from 'module';
 
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 
 import { pathConfig } from '../../lib/helpers.js';
 import { getFileName, setLogLevel, log } from '../../lib/functions.js';
@@ -41,13 +42,20 @@ const undo = async (argv) => {
   }
 
   if (fs.existsSync(migrationsDir)) {
-    const migs = fs.readdirSync(migrationsDir);
+    const migs = fs
+      .readdirSync(migrationsDir)
+      .filter(
+        (name) =>
+          /^\.(mjs|cjs|js)$/.test(path.extname(name)) &&
+          fs.statSync(path.join(migrationsDir, name)).isFile(),
+      )
+      .sort();
 
     if (migs.length > 0) {
       curMigName = migs[migs.length - 1];
       curMigPath = path.join(migrationsDir, curMigName);
 
-      curMigRevision = (await import(`file:////${curMigPath}`)).default.info.revision;
+      curMigRevision = (await import(pathToFileURL(curMigPath).href)).default.info.revision;
 
       log(3, `Current migration file: ${curMigName}, Revision: ${curMigRevision}`);
     } else {
